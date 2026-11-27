@@ -1,0 +1,38 @@
+name: Final Build
+
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: 解压源码包
+      run: |
+        unzip *.zip -d tmp_src
+        mv tmp_src/* .
+        if ls tmp_src/.* >/dev/null 2>&1; then mv tmp_src/.* . 2>/dev/null || true; fi
+        rm -rf tmp_src
+        
+    - name: 补齐缺失的 identity 文件
+      run: |
+        mkdir -p app/src/main/assets
+        if [ -f docs/identity.example.json ]; then cp docs/identity.example.json app/src/main/assets/openhc-identity.json; fi
+        if [ -f identity.example.json ]; then cp identity.example.json app/src/main/assets/openhc-identity.json; fi
+
+    - uses: actions/setup-java@v4
+      with:
+        distribution: 'temurin'
+        java-version: '17'
+
+    - name: 编译并打包
+      run: |
+        chmod +x gradlew
+        ./gradlew assembleDebug
+
+    - name: 上传打包结果
+      uses: actions/upload-artifact@v4
+      with:
+        name: Final-Fixed-APK
+        path: "**/build/outputs/apk/debug/*.apk"
